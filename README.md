@@ -5,7 +5,9 @@ a one-step COD order form and WhatsApp order confirmation are part of the
 platform, not paid add-ons.
 
 See [PROGRESS.md](PROGRESS.md) for what is done, what is verified and what is
-blocked, and [DEPLOY.md](DEPLOY.md) to put it on a server.
+blocked, [DEPLOY.md](DEPLOY.md) to put it on a server, and
+[docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md) for the full product brief
+(purpose, rules, every feature, what comes next).
 
 ## Apps
 
