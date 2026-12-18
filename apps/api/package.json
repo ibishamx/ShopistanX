@@ -12,7 +12,7 @@
     "db:migrate:dev": "dotenv -e ../../.env -- prisma migrate dev",
     "db:roles": "tsx scripts/setup-roles.ts",
     "db:check-rls": "tsx scripts/check-rls.ts",
-    "db:setup": "pnpm db:migrate && pnpm db:roles && pnpm db:check-rls",
+    "db:setup": "prisma generate && pnpm db:migrate && pnpm db:roles && pnpm db:check-rls",
     "db:seed": "tsx scripts/seed.ts",
     "db:sync-domains": "tsx scripts/sync-domains.ts"
   },

@@ -13,6 +13,7 @@ export default function globalSetup() {
   if (!/_test(\?|$)/.test(new URL(process.env.DATABASE_URL!).pathname + '?')) {
     throw new Error('Refusing to empty a database whose name does not end in _test');
   }
+  run('pnpm exec prisma generate');
   run('pnpm exec prisma migrate deploy');
   run('pnpm exec tsx scripts/setup-roles.ts');
   run('pnpm exec tsx scripts/check-rls.ts');
