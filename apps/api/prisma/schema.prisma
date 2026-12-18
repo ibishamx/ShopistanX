@@ -142,6 +142,12 @@ model StoreSettings {
   shippingFeePaisa      Int     @default(25000)
   freeShippingOverPaisa Int?
   nextOrderNumber       Int     @default(1001)
+  // Order names look like "#MC1001": prefix + number + suffix.
+  orderPrefix           String  @default("#")
+  orderSuffix           String  @default("")
+  // "Check before payment": the rider lets the customer open the parcel before paying.
+  allowOpenParcel       Boolean @default(false)
+  deliveryLabel         String  @default("Cash on Delivery")
   codForm               Json    @default("{}")
   theme                 Json    @default("{}")
   orderRules            Json    @default("{}")
@@ -298,6 +304,8 @@ model Order {
   id                String            @id @default(uuid()) @db.Uuid
   tenantId          String            @map("tenant_id") @db.Uuid
   number            Int
+  // Fixed when the order is placed, so changing the store's prefix later does not rename old orders.
+  name              String
   publicToken       String
   customerId        String            @db.Uuid
   status            OrderStatus       @default(PENDING)
@@ -338,6 +346,9 @@ model Order {
   shippingPaisa     Int
   discountPaisa     Int               @default(0)
   totalPaisa        Int
+  // Delivery option shown to the customer and printed on the label.
+  deliveryLabel     String?
+  openParcel        Boolean           @default(false)
   courierName       String?
   trackingNumber    String?
   createdAt         DateTime          @default(now())
@@ -353,6 +364,7 @@ model Order {
   @@unique([tenantId, id])
   @@unique([tenantId, number])
   @@unique([tenantId, publicToken])
+  @@index([tenantId, name])
   @@index([tenantId, createdAt])
   @@index([tenantId, trackingNumber])
   @@index([phone])

@@ -49,9 +49,9 @@ export class WhatsappService {
     const confirmationPageUrl = `${baseUrl}/orders/${order.publicToken}`;
     const text = [
       `Assalam o Alaikum ${order.customerName}!`,
-      `Thank you for your order #${order.number} from ${storeName}.`,
+      `Thank you for your order ${order.name} from ${storeName}.`,
       '',
-      `Total: Rs ${formatRupees(order.totalPaisa)} (Cash on Delivery)`,
+      `Total: Rs ${formatRupees(order.totalPaisa)} (${order.deliveryLabel ?? 'Cash on Delivery'})`,
       `Deliver to: ${order.addressLine}, ${order.city}`,
       '',
       `Please confirm your order here: ${confirmationPageUrl}`,
@@ -68,7 +68,7 @@ export class WhatsappService {
     const { settings } = await this.storeContext(tx, order.tenantId);
     if (!settings.whatsappNumber) return null;
     const text = [
-      `Assalam o Alaikum! I want to confirm my order #${order.number}.`,
+      `Assalam o Alaikum! I want to confirm my order ${order.name}.`,
       `Total: Rs ${formatRupees(order.totalPaisa)} (Cash on Delivery)`,
       `Name: ${order.customerName}`,
       `City: ${order.city}`,
@@ -122,7 +122,8 @@ export class WhatsappService {
     const result: SendResult = account
       ? await this.sendTemplate(account, log.recipient, [
           order.customerName,
-          String(order.number),
+          // The template already has "#" before {{2}}.
+          order.name.replace(/^#/, ''),
           storeName,
           formatRupees(order.totalPaisa),
         ])

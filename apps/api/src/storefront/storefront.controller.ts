@@ -102,6 +102,8 @@ export class StorefrontController {
       whatsappNumber: settings.whatsappNumber,
       shippingFeePaisa: settings.shippingFeePaisa,
       freeShippingOverPaisa: settings.freeShippingOverPaisa,
+      allowOpenParcel: settings.allowOpenParcel,
+      deliveryLabel: settings.deliveryLabel,
       codForm: readCodForm(settings.codForm),
       theme: readTheme(settings.theme),
       menu,
@@ -192,7 +194,7 @@ export class StorefrontController {
   @Post('orders')
   async placeOrder(@Store() store: StoreContext, @Body() body: unknown) {
     const order = await this.orders.placeCodOrder(store.tenantId, parse(codOrderSchema, body));
-    return { token: order.publicToken, number: order.number };
+    return { token: order.publicToken, number: order.number, name: order.name };
   }
 
   @Get('orders/:token')
@@ -222,6 +224,9 @@ export class StorefrontController {
     const items = await tx.orderItem.findMany({ where: { orderId: order.id } });
     return {
       number: order.number,
+      name: order.name,
+      deliveryLabel: order.deliveryLabel,
+      openParcel: order.openParcel,
       status: order.status,
       // The customer confirmed but the store wants to check first. The reason is not shown to the customer.
       customerConfirmed: order.status === 'PENDING' && !!order.customerConfirmedAt,

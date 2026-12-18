@@ -5,6 +5,9 @@ import { useState } from 'react';
 
 export interface PublicOrder {
   number: number;
+  name: string;
+  deliveryLabel: string | null;
+  openParcel: boolean;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
   customerConfirmed: boolean;
   fulfillmentStatus: 'UNFULFILLED' | 'SHIPPED' | 'DELIVERED' | 'RETURNED';
@@ -45,7 +48,7 @@ export function OrderStatus({ token, initial, justPlaced }: { token: string; ini
   const cancellable = order.status !== 'CANCELLED' && order.fulfillmentStatus === 'UNFULFILLED';
 
   async function act(action: 'confirm' | 'cancel') {
-    if (action === 'cancel' && !window.confirm(`Cancel order #${order.number}?`)) return;
+    if (action === 'cancel' && !window.confirm(`Cancel order ${order.name}?`)) return;
     setBusy(action);
     setError(null);
     try {
@@ -59,7 +62,7 @@ export function OrderStatus({ token, initial, justPlaced }: { token: string; ini
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div className="border border-line bg-white p-6 text-center sm:p-8">
-        <p className="text-sm text-muted">Order #{order.number}</p>
+        <p className="text-sm text-muted">Order {order.name}</p>
         <h1 className="sf-display mt-2 text-[28px]">{h.title}</h1>
         <p className="mt-2 text-sm text-muted">{h.text}</p>
 
@@ -113,6 +116,13 @@ export function OrderStatus({ token, initial, justPlaced }: { token: string; ini
         <h2 className="mt-5 text-sm font-semibold">Delivering to</h2>
         <p className="mt-1 text-sm">{order.customerName} · {order.phone}</p>
         <p className="text-sm text-muted">{order.addressLine}{order.landmark ? `, ${landmarkText(order.landmark).toLowerCase()}` : ''}, {order.city}</p>
+        {order.deliveryLabel && (
+          <>
+            <h2 className="mt-5 text-sm font-semibold">Delivery</h2>
+            <p className="mt-1 text-sm">{order.deliveryLabel}</p>
+            {order.openParcel && <p className="text-sm text-muted">You can open the parcel and check it before you pay the rider.</p>}
+          </>
+        )}
       </div>
 
       {cancellable && (

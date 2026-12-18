@@ -182,7 +182,7 @@ export default function CodPaymentsPage() {
               <tbody className="divide-y divide-line">
                 {unpaid.orders.map((o: any) => (
                   <tr key={o.id}>
-                    <td className="py-2.5 pr-3"><Link href={`/orders/${o.id}`} className="font-medium text-brand-700 hover:underline">#{o.number}</Link> <span className="text-muted">{o.customerName}</span></td>
+                    <td className="py-2.5 pr-3"><Link href={`/orders/${o.id}`} className="font-medium text-brand-700 hover:underline">{o.name}</Link> <span className="text-muted">{o.customerName}</span></td>
                     <td className="py-2.5 pr-3">{o.courierName} · {o.trackingNumber}</td>
                     <td className="py-2.5 pr-3">
                       {o.daysSinceDelivery == null ? '—' : o.daysSinceDelivery === 0 ? 'Today' : `${o.daysSinceDelivery} day${o.daysSinceDelivery === 1 ? '' : 's'} ago`}

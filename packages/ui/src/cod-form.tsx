@@ -43,6 +43,8 @@ export function CodOrderForm({
   subtotalPaisa,
   shippingFeePaisa,
   freeShippingOverPaisa,
+  deliveryLabel,
+  allowOpenParcel,
   disabledReason,
   preview,
   onSubmit,
@@ -51,6 +53,10 @@ export function CodOrderForm({
   subtotalPaisa: number;
   shippingFeePaisa: number;
   freeShippingOverPaisa: number | null;
+  /** The store's delivery option name, e.g. "Check Before Payment (Allow to Open Parcel)". */
+  deliveryLabel?: string;
+  /** The rider lets the customer open the parcel before paying. */
+  allowOpenParcel?: boolean;
   /** When set, the button is disabled and this explains why (e.g. "Out of stock"). */
   disabledReason?: string | null;
   preview?: boolean;
@@ -107,7 +113,7 @@ export function CodOrderForm({
 
       <dl className="mt-4 space-y-1 rounded-xl bg-canvas p-3 text-sm">
         <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums">{rs(subtotalPaisa)}</dd></div>
-        <div className="flex justify-between"><dt className="text-muted">Delivery</dt><dd className="tabular-nums">{shippingPaisa ? rs(shippingPaisa) : 'Free'}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted">Delivery{deliveryLabel && deliveryLabel !== 'Cash on Delivery' ? <span className="block text-xs">{deliveryLabel}</span> : null}</dt><dd className="tabular-nums">{shippingPaisa ? rs(shippingPaisa) : 'Free'}</dd></div>
         <div className="flex justify-between border-t border-line pt-1 font-semibold"><dt>Pay on delivery</dt><dd className="tabular-nums">{rs(totalPaisa)}</dd></div>
       </dl>
 
@@ -137,7 +143,9 @@ export function CodOrderForm({
       >
         {disabledReason ?? `${config.buttonText} · ${rs(totalPaisa)}`}
       </Button>
-      <p className="mt-2 text-center text-xs text-muted">Cash on Delivery. No advance payment needed.</p>
+      <p className="mt-2 text-center text-xs text-muted">
+        Cash on Delivery. No advance payment needed.{allowOpenParcel ? ' Open and check your parcel before you pay.' : ''}
+      </p>
     </form>
   );
 }

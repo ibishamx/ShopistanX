@@ -49,6 +49,8 @@ export function CartCheckout({ store }: { store: Store }) {
         subtotalPaisa={subtotalPaisa}
         shippingFeePaisa={store.shippingFeePaisa}
         freeShippingOverPaisa={store.freeShippingOverPaisa}
+        deliveryLabel={store.deliveryLabel}
+        allowOpenParcel={store.allowOpenParcel}
         onSubmit={async (values) => {
           await placeOrder(values, lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), 'cart');
           clearCart();

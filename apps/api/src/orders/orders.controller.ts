@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Auth, MerchantAuth, MerchantGuard } from '../auth/auth.guard';
 import { normalizePkMobile } from '../common/phone';
 import { normalizeTags, parse } from '../common/util';
+import { readTheme } from '../settings/defaults';
 import { Db } from '../db/db.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
 import { CANCEL_REASONS, OrdersService, callSchema, manualOrderSchema } from './orders.service';
@@ -87,6 +88,51 @@ export class OrdersController {
     });
   }
 
+  /** Orders with their items and the store's details, for packing slips, invoices and labels. */
+  @Post('print')
+  @HttpCode(200)
+  async print(@Auth() auth: MerchantAuth, @Body() body: unknown) {
+    const input = parse(z.object({ orderIds: z.array(z.string().uuid()).min(1).max(250) }), body);
+    const [tenant, data] = await Promise.all([
+      this.db.app.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
+      this.db.tenant(auth.tenantId, async (tx) => ({
+        settings: await tx.storeSettings.findUniqueOrThrow({ where: { tenantId: auth.tenantId } }),
+        orders: await tx.order.findMany({ where: { id: { in: input.orderIds } }, include: { items: true }, orderBy: { number: 'asc' } }),
+      })),
+    ]);
+    return {
+      store: {
+        name: tenant.name,
+        logoUrl: readTheme(data.settings.theme).logoUrl || null,
+        supportPhone: data.settings.supportPhone,
+        whatsappNumber: data.settings.whatsappNumber,
+      },
+      orders: data.orders.map((o) => ({
+        id: o.id,
+        name: o.name,
+        createdAt: o.createdAt,
+        status: o.status,
+        paymentStatus: o.paymentStatus,
+        paymentMethod: o.paymentMethod,
+        customerName: o.customerName,
+        phone: o.phone,
+        addressLine: o.addressLine,
+        landmark: o.landmark,
+        city: o.city,
+        notes: o.notes,
+        subtotalPaisa: o.subtotalPaisa,
+        shippingPaisa: o.shippingPaisa,
+        discountPaisa: o.discountPaisa,
+        totalPaisa: o.totalPaisa,
+        deliveryLabel: o.deliveryLabel,
+        openParcel: o.openParcel,
+        courierName: o.courierName,
+        trackingNumber: o.trackingNumber,
+        items: o.items.map((i) => ({ title: i.title, variantTitle: i.variantTitle, sku: i.sku, quantity: i.quantity, unitPricePaisa: i.unitPricePaisa })),
+      })),
+    };
+  }
+
   /** Every tag used on orders, for filters and suggestions. */
   @Get('tags')
   async tags(@Auth() auth: MerchantAuth) {
@@ -101,7 +147,7 @@ export class OrdersController {
   async create(@Auth() auth: MerchantAuth, @Body() body: unknown) {
     const input = parse(manualOrderSchema, body);
     const order = await this.orders.createManualOrder(auth.tenantId, { ...input, tags: normalizeTags(input.tags) });
-    return { id: order.id, number: order.number };
+    return { id: order.id, number: order.number, name: order.name };
   }
 
   /** Adds and removes tags on many orders at once. */
@@ -244,6 +290,10 @@ function searchWhere(term: string): Prisma.OrderWhereInput {
   ];
   const number = /^#?(\d{1,9})$/.exec(term);
   if (number) or.push({ number: Number(number[1]) });
+  // "#MC1001" or "MC1001": match the stored name, with or without the leading "#".
+  if (/\d/.test(term) && /^#?[\w-]{2,40}$/.test(term)) {
+    or.push({ name: { equals: term, mode: 'insensitive' } }, { name: { equals: `#${term.replace(/^#/, '')}`, mode: 'insensitive' } });
+  }
   const digits = term.replace(/[^\d]/g, '');
   if (digits.length >= 4 && /^[\d\s+()-]+$/.test(term)) {
     // Phones are stored as 92XXXXXXXXXX; "0300 123" and "300123" should both match.

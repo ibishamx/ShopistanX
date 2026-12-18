@@ -47,7 +47,7 @@ export default function SettlementPage() {
                 <tr key={l.id}>
                   <td className="py-2.5 pr-3">{l.trackingNumber}</td>
                   <td className="py-2.5 pr-3"><Badge tone={MATCH[l.match].tone}>{MATCH[l.match].label}</Badge><span className="block text-xs text-muted">{MATCH[l.match].help}</span></td>
-                  <td className="py-2.5 pr-3">{l.order ? <Link href={`/orders/${l.order.id}`} className="text-brand-700 hover:underline">#{l.order.number} {l.order.customerName}</Link> : '—'}</td>
+                  <td className="py-2.5 pr-3">{l.order ? <Link href={`/orders/${l.order.id}`} className="text-brand-700 hover:underline">{l.order.name} {l.order.customerName}</Link> : '—'}</td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">{l.order ? rs(l.order.totalPaisa) : '—'}</td>
                   <td className={`py-2.5 text-right tabular-nums ${l.match === 'AMOUNT_MISMATCH' ? 'font-semibold text-red-700' : ''}`}>{rs(l.amountPaisa)}</td>
                 </tr>

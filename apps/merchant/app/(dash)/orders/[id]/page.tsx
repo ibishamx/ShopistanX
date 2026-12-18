@@ -48,9 +48,11 @@ export default function OrderPage() {
 
   return (
     <>
-      <PageHeader title={`Order #${order.number}`} back={{ href: '/orders', label: 'Orders' }}>
+      <PageHeader title={`Order ${order.name}`} back={{ href: '/orders', label: 'Orders' }}>
         <OrderBadge order={order} />
         <Badge>{order.paymentStatus === 'PAID' ? 'COD · cash collected' : 'COD · payment pending'}</Badge>
+        {order.openParcel && <Badge tone="blue">Open parcel allowed</Badge>}
+        <Link href={`/print?type=label&ids=${id}`} target="_blank" className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm hover:bg-canvas">Print</Link>
         <Link href={`/orders/${id}/record`} className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm hover:bg-canvas">Dispute record</Link>
       </PageHeader>
       {actionError && <div className="mb-4"><Notice>{actionError}</Notice></div>}

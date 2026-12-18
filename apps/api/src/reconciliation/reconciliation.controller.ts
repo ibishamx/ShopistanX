@@ -90,7 +90,7 @@ export class ReconciliationController {
           lines: {
             // Lines that need attention first.
             orderBy: [{ match: 'desc' }, { trackingNumber: 'asc' }],
-            include: { order: { select: { id: true, number: true, totalPaisa: true, fulfillmentStatus: true, customerName: true } } },
+            include: { order: { select: { id: true, number: true, name: true, totalPaisa: true, fulfillmentStatus: true, customerName: true } } },
           },
         },
       }),
@@ -112,6 +112,7 @@ export class ReconciliationController {
         select: {
           id: true,
           number: true,
+          name: true,
           customerName: true,
           courierName: true,
           trackingNumber: true,

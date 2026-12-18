@@ -16,6 +16,11 @@ const settingsSchema = z.object({
   codForm: codFormSchema,
   theme: themeSchema,
   orderRules: orderRulesSchema,
+  // Optional so older screens that do not send them keep the current values.
+  orderPrefix: z.string().max(10).regex(/^[^\s\d]*$/, 'Use letters or symbols only, no spaces or digits').optional(),
+  orderSuffix: z.string().max(10).regex(/^[^\s\d]*$/, 'Use letters or symbols only, no spaces or digits').optional(),
+  allowOpenParcel: z.boolean().optional(),
+  deliveryLabel: z.string().trim().min(2).max(80).optional(),
 });
 
 @Controller('admin/settings')
@@ -39,6 +44,11 @@ export class SettingsController {
       codForm: readCodForm(settings.codForm),
       theme: readTheme(settings.theme),
       orderRules: readOrderRules(settings.orderRules),
+      orderPrefix: settings.orderPrefix,
+      orderSuffix: settings.orderSuffix,
+      nextOrderNumber: settings.nextOrderNumber,
+      allowOpenParcel: settings.allowOpenParcel,
+      deliveryLabel: settings.deliveryLabel,
     };
   }
 
@@ -67,6 +77,10 @@ export class SettingsController {
           codForm: input.codForm,
           theme: input.theme,
           orderRules: input.orderRules,
+          orderPrefix: input.orderPrefix,
+          orderSuffix: input.orderSuffix,
+          allowOpenParcel: input.allowOpenParcel,
+          deliveryLabel: input.deliveryLabel,
         },
       });
     });

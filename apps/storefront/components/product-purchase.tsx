@@ -90,6 +90,8 @@ export function ProductPurchase({ product, store }: { product: Product; store: S
           subtotalPaisa={variant.pricePaisa * qty}
           shippingFeePaisa={store.shippingFeePaisa}
           freeShippingOverPaisa={store.freeShippingOverPaisa}
+          deliveryLabel={store.deliveryLabel}
+          allowOpenParcel={store.allowOpenParcel}
           disabledReason={variant.available ? null : 'Sold out'}
           onSubmit={(values) => placeOrder(values, [{ variantId: variant.id, quantity: qty }], 'cod_form')}
         />

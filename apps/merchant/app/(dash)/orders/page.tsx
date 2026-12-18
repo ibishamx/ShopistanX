@@ -63,6 +63,17 @@ function BulkTags({ ids, tags, team, onDone }: { ids: string[]; tags: string[]; 
         {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         <option value="none">Nobody</option>
       </select>
+      <select
+        aria-label="Print selected orders"
+        className={`${inputClass} !w-44 !py-1.5`}
+        value=""
+        onChange={(e) => e.target.value && window.open(`/print?type=${e.target.value}&ids=${ids.join(',')}`, '_blank')}
+      >
+        <option value="">Print…</option>
+        <option value="label">Address labels</option>
+        <option value="slip">Packing slips</option>
+        <option value="invoice">Invoices</option>
+      </select>
     </div>
   );
 }
@@ -166,10 +177,10 @@ function Orders() {
               {orders.map((o) => (
                 <tr key={o.id} className={selected.has(o.id) ? 'bg-brand-50' : 'hover:bg-canvas'}>
                   <td className="py-3 pl-4 align-top">
-                    <input type="checkbox" aria-label={`Select order #${o.number}`} className="accent-brand-600" checked={selected.has(o.id)} onChange={() => toggle(o.id)} />
+                    <input type="checkbox" aria-label={`Select order ${o.name}`} className="accent-brand-600" checked={selected.has(o.id)} onChange={() => toggle(o.id)} />
                   </td>
                   <td className="px-3 py-3 align-top">
-                    <Link href={`/orders/${o.id}`} className="font-medium text-brand-700 hover:underline">#{o.number}</Link>
+                    <Link href={`/orders/${o.id}`} className="font-medium text-brand-700 hover:underline">{o.name}</Link>
                     <div className="text-xs text-muted">{dateTime(o.createdAt)}</div>
                     {o.source === 'manual' && <div className="text-xs text-muted">Entered · {SOURCE[o.utmSource] ?? 'Manual'}</div>}
                   </td>

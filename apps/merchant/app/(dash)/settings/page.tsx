@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, Input, Notice, fromPaisa, pkPhone, toPaisa } from '@shopistan/ui';
+import { Button, Card, Input, Notice, Toggle, fromPaisa, pkPhone, toPaisa } from '@shopistan/ui';
 import { useEffect, useState } from 'react';
 import { LoadError, Loading, PageHeader } from '@/components/page';
 import { useSettings } from '@/lib/use-settings';
@@ -57,11 +57,38 @@ export default function SettingsPage() {
             />
           </div>
         </Card>
-        <Card title="Delivery charges">
+        <Card title="Delivery">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Delivery charge (Rs)" inputMode="decimal" required value={money.fee} onChange={(e) => setMoney({ ...money, fee: e.target.value })} />
             <Input label="Free delivery on orders over (Rs)" inputMode="decimal" value={money.free} onChange={(e) => setMoney({ ...money, free: e.target.value })} hint="Leave empty to always charge delivery" />
+            <Input
+              label="Delivery option name"
+              required
+              value={draft.deliveryLabel}
+              onChange={(e) => s.update({ deliveryLabel: e.target.value })}
+              error={s.saveError?.field === 'deliveryLabel' ? s.saveError.message : null}
+              hint="Shown on the order form, the customer's order page and printed labels"
+            />
           </div>
+          <div className="mt-4">
+            <Toggle
+              label="Allow customers to open the parcel before paying"
+              hint="“Check before payment”. Tell your courier too: this is printed on the label as “Allow to open parcel”."
+              checked={draft.allowOpenParcel}
+              onChange={(v) => s.update({ allowOpenParcel: v, ...(v && draft.deliveryLabel === 'Cash on Delivery' ? { deliveryLabel: 'Check Before Payment (Allow to Open Parcel)' } : {}) })}
+            />
+          </div>
+        </Card>
+        <Card title="Order numbers">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="Prefix" value={draft.orderPrefix} maxLength={10} onChange={(e) => s.update({ orderPrefix: e.target.value })} error={s.saveError?.field === 'orderPrefix' ? s.saveError.message : null} />
+            <Input label="Suffix" value={draft.orderSuffix} maxLength={10} onChange={(e) => s.update({ orderSuffix: e.target.value })} error={s.saveError?.field === 'orderSuffix' ? s.saveError.message : null} />
+            <div className="text-sm">
+              <span className="mb-1 block font-medium">Next order</span>
+              <span className="inline-block rounded-md bg-canvas px-2 py-1.5 font-mono">{draft.orderPrefix}{draft.nextOrderNumber}{draft.orderSuffix}</span>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted">For example “#MC” gives #MC1001. Orders already placed keep their current number.</p>
         </Card>
       </div>
     </form>

@@ -27,12 +27,12 @@ export default function DisputeRecordPage() {
   return (
     <div className="mx-auto max-w-3xl bg-white p-6 print:p-0 sm:p-10">
       <div className="mb-6 flex items-center justify-between gap-3 print:hidden">
-        <Link href={`/orders/${id}`} className="text-sm text-muted hover:text-ink">← Order #{order.number}</Link>
+        <Link href={`/orders/${id}`} className="text-sm text-muted hover:text-ink">← Order {order.name}</Link>
         <Button onClick={() => window.print()}>Print or save as PDF</Button>
       </div>
       <header className="mb-6">
         <p className="text-sm text-muted">{me?.store.name}</p>
-        <h1 className="text-xl font-semibold">Order record #{order.number}</h1>
+        <h1 className="text-xl font-semibold">Order record {order.name}</h1>
         <p className="text-xs text-muted">Generated {when(new Date().toISOString())}</p>
       </header>
 

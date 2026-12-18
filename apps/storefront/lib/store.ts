@@ -8,6 +8,8 @@ export interface Store {
   supportPhone: string | null;
   whatsappNumber: string | null;
   shippingFeePaisa: number;
+  deliveryLabel: string;
+  allowOpenParcel: boolean;
   freeShippingOverPaisa: number | null;
   codForm: { enabled: boolean; headline: string; subheadline: string; buttonText: string; showEmail: boolean; showNotes: boolean; showLandmark: boolean };
   theme: Theme;

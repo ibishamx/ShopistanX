@@ -224,6 +224,7 @@ export class OrdersService {
         data: {
           tenantId,
           number,
+          name: orderName(settings, number),
           publicToken: randomToken(16),
           customerId: customer.id,
           source: manual ? 'manual' : input.source,
@@ -240,6 +241,8 @@ export class OrdersService {
           shippingPaisa,
           discountPaisa,
           totalPaisa,
+          deliveryLabel: settings.deliveryLabel,
+          openParcel: settings.allowOpenParcel,
           riskLevel: risk.level,
           riskDetail: risk as object,
           onHold: decision.action === 'hold',
@@ -389,4 +392,9 @@ export class OrdersService {
       await tx.productVariant.updateMany({ where: { id: item.variantId, trackInventory: true }, data: { stock: { increment: item.quantity } } });
     }
   }
+}
+
+/** "#MC1001": the store's prefix and suffix around the sequential number. */
+export function orderName(settings: { orderPrefix: string; orderSuffix: string }, number: number): string {
+  return `${settings.orderPrefix}${number}${settings.orderSuffix}`;
 }
