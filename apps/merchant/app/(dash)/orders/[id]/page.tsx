@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { LoadError, Loading, PageHeader } from '@/components/page';
 import { OrderBadge, RiskBadge } from '@/components/status';
 import { OrderTagsNotes } from '@/components/order-tags-notes';
+import { AssignSelect, CallPanel, CancelReasonSelect } from '@/components/call-panel';
 import Link from 'next/link';
 import { useApi } from '@/lib/use-api';
 
@@ -21,6 +22,8 @@ export default function OrderPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [shipping, setShipping] = useState({ courierName: '', trackingNumber: '' });
   const [copied, setCopied] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   if (loading) return <Loading />;
   if (error || !order) return <LoadError error={error!} />;
@@ -62,6 +65,29 @@ export default function OrderPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
+          {cancelling && (
+            <Card title="Cancel this order">
+              <form
+                className="flex flex-wrap items-end gap-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await act('cancel', { reason: cancelReason });
+                  setCancelling(false);
+                }}
+              >
+                <div className="min-w-64 flex-1">
+                  <label className="mb-1 block text-sm font-medium" htmlFor="cancel-reason">Why is it cancelled?</label>
+                  <CancelReasonSelect id="cancel-reason" value={cancelReason} onChange={setCancelReason} />
+                </div>
+                <Button type="submit" variant="danger" busy={busy === 'cancel'} disabled={!cancelReason}>Cancel order</Button>
+                <Button type="button" variant="ghost" onClick={() => setCancelling(false)}>Keep order</Button>
+              </form>
+              <p className="mt-2 text-xs text-muted">Stock goes back on sale. Reasons are counted on your Home page.</p>
+            </Card>
+          )}
+
+          {pending && <CallPanel order={order} onDone={reload} />}
+
           {pending && (
             <Card title="Confirm with the customer">
               <p className="text-sm text-muted">Confirm COD orders before dispatch to avoid returned parcels.</p>
@@ -94,7 +120,7 @@ export default function OrderPage() {
               </p>
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 <Button busy={busy === 'confirm'} onClick={() => act('confirm')}>{order.onHold ? 'Release hold and confirm' : 'Mark as confirmed'}</Button>
-                <Button variant="danger" busy={busy === 'cancel'} onClick={() => act('cancel')}>Cancel order</Button>
+                <Button variant="danger" onClick={() => setCancelling(true)}>Cancel order</Button>
               </div>
             </Card>
           )}
@@ -116,7 +142,7 @@ export default function OrderPage() {
                 <Button type="submit" busy={busy === 'ship'}>Mark as shipped</Button>
               </form>
               <div className="mt-4 border-t border-line pt-4">
-                <Button variant="danger" busy={busy === 'cancel'} onClick={() => act('cancel')}>Cancel order</Button>
+                <Button variant="danger" onClick={() => setCancelling(true)}>Cancel order</Button>
               </div>
             </Card>
           )}
@@ -168,6 +194,10 @@ export default function OrderPage() {
         </div>
 
         <div className="space-y-5">
+          <Card>
+            <AssignSelect orderId={order.id} value={order.assignedToId} />
+            {order.cancelReason && <p className="mt-3 text-sm"><span className="text-muted">Cancel reason:</span> {order.cancelReason}</p>}
+          </Card>
           <OrderTagsNotes orderId={order.id} initialTags={order.tags} initialNote={order.merchantNote} />
           <Card title="Customer">
             <p className="font-medium">{order.customerName}</p>

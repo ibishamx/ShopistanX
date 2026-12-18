@@ -6,10 +6,14 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Empty, LoadError, Loading, PageHeader } from '@/components/page';
 import { OrderBadge } from '@/components/status';
+import { OUTCOME_TEXT } from '@/components/call-panel';
 import { useApi } from '@/lib/use-api';
 
 const TABS = [
   ['', 'All'],
+  ['to_call', 'To call'],
+  ['call_back', 'Call back'],
+  ['no_answer', 'No answer'],
   ['held', 'Held for review'],
   ['pending', 'Needs confirmation'],
   ['confirmed', 'To ship'],
@@ -21,9 +25,20 @@ const TABS = [
 
 const SOURCE: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', phone: 'Phone', walk_in: 'In person', other: 'Other' };
 
-function BulkTags({ ids, tags, onDone }: { ids: string[]; tags: string[]; onDone: (message: string) => void }) {
+function BulkTags({ ids, tags, team, onDone }: { ids: string[]; tags: string[]; team: any[]; onDone: (message: string) => void }) {
   const [tag, setTag] = useState('');
   const [busy, setBusy] = useState(false);
+  async function assign(userId: string) {
+    setBusy(true);
+    try {
+      const res = await api('/admin/orders/bulk-assign', { body: { orderIds: ids, userId: userId === 'none' ? null : userId } });
+      const who = userId === 'none' ? 'nobody' : team.find((m) => m.id === userId)?.name ?? 'them';
+      onDone(`Assigned ${res.updated} order${res.updated === 1 ? '' : 's'} to ${who}.`);
+    } catch (e: any) {
+      onDone(e.message);
+    }
+    setBusy(false);
+  }
   async function apply(kind: 'add' | 'remove') {
     if (!tag.trim()) return;
     setBusy(true);
@@ -43,6 +58,11 @@ function BulkTags({ ids, tags, onDone }: { ids: string[]; tags: string[]; onDone
       <datalist id="order-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
       <Button type="button" busy={busy} disabled={!tag.trim()} onClick={() => apply('add')} className="!py-1.5">Add tag</Button>
       <Button type="button" variant="secondary" disabled={busy || !tag.trim()} onClick={() => apply('remove')} className="!py-1.5">Remove tag</Button>
+      <select aria-label="Assign selected orders to" className={`${inputClass} !w-48 !py-1.5`} value="" disabled={busy} onChange={(e) => e.target.value && assign(e.target.value)}>
+        <option value="">Assign to…</option>
+        {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        <option value="none">Nobody</option>
+      </select>
     </div>
   );
 }
@@ -53,13 +73,16 @@ function Orders() {
   const [q, setQ] = useState(params.get('q') ?? '');
   const [debounced, setDebounced] = useState(q.trim());
   const [tag, setTag] = useState(params.get('tag') ?? '');
+  const [assigned, setAssigned] = useState(params.get('assigned') ?? '');
+  const { data: team } = useApi<any[]>('/admin/staff');
+  const names = new Map((team ?? []).map((m) => [m.id, m.name]));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const query = new URLSearchParams(Object.entries({ filter, q: debounced, tag }).filter(([, v]) => v));
+  const query = new URLSearchParams(Object.entries({ filter, q: debounced, tag, assigned }).filter(([, v]) => v));
   const { data: orders, error, loading, reload } = useApi<any[]>(`/admin/orders${query.size ? `?${query}` : ''}`);
   const { data: tagList, reload: reloadTags } = useApi<{ tag: string; count: number }[]>('/admin/orders/tags');
   // Keep only selected orders that are still in the list (a search or filter may have hidden some).
@@ -93,8 +116,14 @@ function Orders() {
           </Link>
         ))}
       </nav>
-      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_220px]">
+      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_200px_200px]">
         <input type="search" aria-label="Search orders" placeholder="Search by order number, name, phone, tracking number or city" className={inputClass} value={q} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="Assigned to" className={inputClass} value={assigned} onChange={(e) => setAssigned(e.target.value)}>
+          <option value="">Anyone</option>
+          <option value="me">Assigned to me</option>
+          <option value="none">Not assigned</option>
+          {team?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
         <select aria-label="Tag" className={inputClass} value={tag} onChange={(e) => setTag(e.target.value)}>
           <option value="">All tags</option>
           {tagList?.map((t) => <option key={t.tag} value={t.tag}>{t.tag} ({t.count})</option>)}
@@ -105,6 +134,7 @@ function Orders() {
         <BulkTags
           ids={[...selected]}
           tags={tagList?.map((t) => t.tag) ?? []}
+          team={team ?? []}
           onDone={async (message) => {
             setNotice(message);
             await Promise.all([reload(), reloadTags()]);
@@ -150,6 +180,14 @@ function Orders() {
                   <td className="px-4 py-3 align-top">{o.city}</td>
                   <td className="px-4 py-3 align-top">
                     <OrderBadge order={o} />
+                    {o.status === 'PENDING' && (o.lastCallOutcome || o.assignedToId) && (
+                      <div className="mt-1 text-xs text-muted">
+                        {o.lastCallOutcome && <>{OUTCOME_TEXT[o.lastCallOutcome] ?? o.lastCallOutcome}{o.callAttempts > 1 ? ` · ${o.callAttempts} calls` : ''}</>}
+                        {o.callbackAt && new Date(o.callbackAt) > new Date() && <> · call back {dateTime(o.callbackAt)}</>}
+                        {o.assignedToId && <>{o.lastCallOutcome ? ' · ' : ''}{names.get(o.assignedToId) ?? 'Former staff'}</>}
+                      </div>
+                    )}
+                    {o.status === 'CANCELLED' && o.cancelReason && <div className="mt-1 text-xs text-muted">{o.cancelReason}</div>}
                     {o.tags.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {o.tags.slice(0, 4).map((t: string) => <span key={t} className="rounded bg-canvas px-1.5 py-0.5 text-[11px] text-muted">{t}</span>)}

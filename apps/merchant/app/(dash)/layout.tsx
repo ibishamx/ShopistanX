@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Loading } from '@/components/page';
 import { useApi } from '@/lib/use-api';
 
-const NAV = [
+const NAV: { href: string; label: string; ownerOnly?: boolean }[] = [
   { href: '/', label: 'Home' },
   { href: '/orders', label: 'Orders' },
   { href: '/returns', label: 'Returns (RTO)' },
@@ -14,11 +14,13 @@ const NAV = [
   { href: '/products', label: 'Products' },
   { href: '/collections', label: 'Collections' },
   { href: '/customers', label: 'Customers' },
-  { href: '/settings', label: 'Store settings' },
-  { href: '/settings/design', label: 'Storefront design' },
-  { href: '/settings/cod-form', label: 'COD form' },
-  { href: '/settings/order-rules', label: 'Order rules' },
-  { href: '/settings/whatsapp', label: 'WhatsApp' },
+  { href: '/settings', label: 'Store settings', ownerOnly: true },
+  { href: '/settings/design', label: 'Storefront design', ownerOnly: true },
+  { href: '/settings/cod-form', label: 'COD form', ownerOnly: true },
+  { href: '/settings/order-rules', label: 'Order rules', ownerOnly: true },
+  { href: '/settings/whatsapp', label: 'WhatsApp', ownerOnly: true },
+  { href: '/settings/team', label: 'Team' },
+  { href: '/account', label: 'Account' },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -52,7 +54,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <p className="truncate text-sm text-muted md:mt-4 md:font-medium md:text-ink">{me.store.name}</p>
         </div>
         <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-2 pb-2 md:block md:space-y-0.5 md:pb-0">
-          {NAV.map((item) => (
+          {NAV.filter((item) => !item.ownerOnly || me.user.role === 'owner').map((item) => (
             <Link
               key={item.href}
               href={item.href}
