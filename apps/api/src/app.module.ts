@@ -15,6 +15,7 @@ import { OrdersService } from './orders/orders.service';
 import { PlatformController, PlatformGuard } from './platform/platform.controller';
 import { RiskService } from './risk/risk.service';
 import { SettingsController } from './settings/settings.controller';
+import { StaffController } from './staff/staff.controller';
 import { StoreHostGuard, StorefrontController } from './storefront/storefront.controller';
 import { WhatsappController } from './whatsapp/whatsapp.controller';
 import { WhatsappService } from './whatsapp/whatsapp.service';
@@ -29,6 +30,7 @@ import { WhatsappService } from './whatsapp/whatsapp.service';
     CollectionsController,
     OrdersController,
     SettingsController,
+    StaffController,
     AnalyticsController,
     RtoController,
     ReconciliationController,

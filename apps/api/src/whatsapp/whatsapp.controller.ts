@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Logger, NotFoundException, Param, Post, Put, Query, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { z } from 'zod';
-import { Auth, MerchantAuth, MerchantGuard } from '../auth/auth.guard';
+import { Auth, MerchantAuth, MerchantGuard, OwnerOnly } from '../auth/auth.guard';
 import { decrypt, encrypt, hmacSha256Hex, randomToken, safeEqual } from '../common/crypto';
 import { normalizePkMobile } from '../common/phone';
 import { UUID_RE, parse } from '../common/util';
@@ -56,6 +56,7 @@ export class WhatsappController {
 
   @Put('admin/whatsapp')
   @UseGuards(MerchantGuard)
+  @OwnerOnly()
   async save(@Auth() auth: MerchantAuth, @Body() body: unknown) {
     const input = parse(saveSchema, body);
     const tenantId = auth.tenantId;
@@ -82,6 +83,7 @@ export class WhatsappController {
 
   @Delete('admin/whatsapp')
   @UseGuards(MerchantGuard)
+  @OwnerOnly()
   async disconnect(@Auth() auth: MerchantAuth) {
     await this.db.tenant(auth.tenantId, (tx) => tx.whatsappAccount.deleteMany({}));
     return { ok: true };
@@ -90,6 +92,7 @@ export class WhatsappController {
   @Post('admin/whatsapp/test')
   @HttpCode(200)
   @UseGuards(MerchantGuard)
+  @OwnerOnly()
   async test(@Auth() auth: MerchantAuth, @Body() body: unknown) {
     const { to } = parse(z.object({ to: z.string() }), body);
     const phone = normalizePkMobile(to);

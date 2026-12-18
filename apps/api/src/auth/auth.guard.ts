@@ -1,15 +1,23 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException, createParamDecorator } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException, createParamDecorator } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { sha256 } from '../common/crypto';
 import { Db } from '../db/db.service';
 
 export const SESSION_COOKIE = 'sx_session';
 
+export type StaffRole = 'owner' | 'staff';
+
 export interface MerchantAuth {
   sessionId: string;
   userId: string;
   tenantId: string;
+  role: StaffRole;
 }
+
+const OWNER_ONLY = 'shopistan:owner-only';
+/** Route (or controller) only store owners may use: settings, WhatsApp, staff, payments. */
+export const OwnerOnly = () => SetMetadata(OWNER_ONLY, true);
 
 /**
  * Merchant Admin requests. The tenant comes from the server-side session,
@@ -17,7 +25,10 @@ export interface MerchantAuth {
  */
 @Injectable()
 export class MerchantGuard implements CanActivate {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request & { auth?: MerchantAuth }>();
@@ -43,7 +54,13 @@ export class MerchantGuard implements CanActivate {
       });
     }
 
-    req.auth = { sessionId: session.id, userId: session.userId, tenantId: session.tenantId };
+    const role: StaffRole = membership.role === 'owner' ? 'owner' : 'staff';
+    const ownerOnly = this.reflector.getAllAndOverride<boolean>(OWNER_ONLY, [context.getHandler(), context.getClass()]);
+    if (ownerOnly && role !== 'owner') {
+      throw new ForbiddenException({ code: 'OWNER_ONLY', message: 'Only the store owner can do this.' });
+    }
+
+    req.auth = { sessionId: session.id, userId: session.userId, tenantId: session.tenantId, role };
     return true;
   }
 }

@@ -52,6 +52,8 @@ async function main() {
   // …plus the minimum of the platform tables needed for signup, login and
   // resolving a storefront host. No access to platform staff or the audit log.
   await run(`GRANT SELECT, INSERT ON tenants, domains, memberships TO ${appRole}`);
+  // Store owners add and remove their staff.
+  await run(`GRANT UPDATE (role), DELETE ON memberships TO ${appRole}`);
   await run(`GRANT SELECT, INSERT, UPDATE ON users TO ${appRole}`);
   await run(`GRANT UPDATE (name) ON tenants TO ${appRole}`);
   await run(`GRANT SELECT, INSERT, UPDATE, DELETE ON sessions TO ${appRole}`);

@@ -316,6 +316,13 @@ model Order {
   // The merchant's own notes and labels, never shown to the customer.
   merchantNote      String?
   tags              String[]          @default([])
+  // Confirmation desk: who is calling this customer and how it went.
+  assignedToId      String?           @db.Uuid
+  callAttempts      Int               @default(0)
+  lastCallOutcome   String?
+  lastCallAt        DateTime?
+  callbackAt        DateTime?
+  cancelReason      String?
   // Order rules: risk at the time of ordering, and whether the order is held for review.
   riskLevel         String?
   riskDetail        Json?
@@ -341,6 +348,7 @@ model Order {
   events          OrderEvent[]
   notifications   NotificationLog[]
   settlementLines CodSettlementLine[]
+  calls           OrderCall[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -480,4 +488,23 @@ model CodSettlementLine {
   @@index([tenantId, settlementId])
   @@index([tenantId, orderId])
   @@map("cod_settlement_lines")
+}
+
+// One confirmation call (or WhatsApp chat) with the customer about an order.
+model OrderCall {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  orderId   String   @db.Uuid
+  // Staff member who made the call (users table, platform-wide); name kept as written then.
+  userId    String   @db.Uuid
+  userName  String
+  outcome   String
+  note      String?
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, orderId])
+  @@index([tenantId, userId, createdAt])
+  @@map("order_calls")
 }

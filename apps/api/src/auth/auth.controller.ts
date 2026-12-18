@@ -93,7 +93,7 @@ export class AuthController {
       this.db.app.domain.findMany({ where: { tenantId: auth.tenantId } }),
     ]);
     return {
-      user: { id: user.id, name: user.name, email: user.email },
+      user: { id: user.id, name: user.name, email: user.email, role: auth.role },
       store: {
         id: tenant.id,
         name: tenant.name,
@@ -103,6 +103,21 @@ export class AuthController {
         url: primaryHostname(domains) ? storefrontUrl(primaryHostname(domains)!) : null,
       },
     };
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(MerchantGuard)
+  async changePassword(@Auth() auth: MerchantAuth, @Body() body: unknown) {
+    const input = parse(z.object({ current: z.string().min(1), next: z.string().min(8, 'The new password must be at least 8 characters').max(200) }), body);
+    const user = await this.db.app.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    if (!verifyPassword(input.current, user.passwordHash)) {
+      throw new UnauthorizedException({ field: 'current', message: 'Your current password is not right' });
+    }
+    await this.db.app.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(input.next) } });
+    // Sign out other devices.
+    await this.db.app.session.deleteMany({ where: { userId: user.id, id: { not: auth.sessionId } } });
+    return { ok: true };
   }
 
   private async startSession(res: Response, userId: string, tenantId: string) {

@@ -6,7 +6,7 @@ import { normalizePkMobile } from '../common/phone';
 import { normalizeTags, parse } from '../common/util';
 import { Db } from '../db/db.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
-import { OrdersService, manualOrderSchema } from './orders.service';
+import { CANCEL_REASONS, OrdersService, callSchema, manualOrderSchema } from './orders.service';
 
 const tagList = z.array(z.string().trim().max(40)).max(30);
 
@@ -15,7 +15,11 @@ const shipSchema = z.object({
   trackingNumber: z.string().trim().min(3, 'Enter the tracking number').max(80),
 });
 
-const FILTERS: Record<string, object> = {
+const FILTERS: Record<string, Prisma.OrderWhereInput | (() => Prisma.OrderWhereInput)> = {
+  // The calling queue: pending orders, unless a call-back time is still ahead.
+  to_call: () => ({ status: 'PENDING', OR: [{ callbackAt: null }, { callbackAt: { lte: new Date() } }] }),
+  call_back: { status: 'PENDING', callbackAt: { not: null } },
+  no_answer: { status: 'PENDING', lastCallOutcome: { in: ['no_answer', 'number_off', 'invalid_number'] } },
   held: { status: 'PENDING', onHold: true },
   pending: { status: 'PENDING' },
   confirmed: { status: 'CONFIRMED', fulfillmentStatus: 'UNFULFILLED' },
@@ -34,14 +38,53 @@ export class OrdersController {
     private readonly whatsapp: WhatsappService,
   ) {}
 
+  /** Orders can only be assigned to people on this store's team. */
+  private async assertMember(auth: MerchantAuth, userId: string | null) {
+    if (!userId) return;
+    const m = await this.db.app.membership.findUnique({ where: { userId_tenantId: { userId, tenantId: auth.tenantId } } });
+    if (!m) throw new NotFoundException('That person is not on your team');
+  }
+
   /** Search by order number, customer name, phone, tracking number or email; filter by stage and tag. */
   @Get()
-  list(@Auth() auth: MerchantAuth, @Query('filter') filter?: string, @Query('q') q?: string, @Query('tag') tag?: string) {
+  list(
+    @Auth() auth: MerchantAuth,
+    @Query('filter') filter?: string,
+    @Query('q') q?: string,
+    @Query('tag') tag?: string,
+    @Query('assigned') assigned?: string,
+  ) {
     const term = (q ?? '').trim().slice(0, 100);
-    const where: Prisma.OrderWhereInput = { AND: [FILTERS[filter ?? ''] ?? {}, tag ? { tags: { has: tag } } : {}, term ? searchWhere(term) : {}] };
+    const f = FILTERS[filter ?? ''];
+    const stage = typeof f === 'function' ? f() : f ?? {};
+    const assignedWhere: Prisma.OrderWhereInput =
+      assigned === 'me' ? { assignedToId: auth.userId } : assigned === 'none' ? { assignedToId: null } : assigned && /^[0-9a-f-]{36}$/i.test(assigned) ? { assignedToId: assigned } : {};
+    const where: Prisma.OrderWhereInput = { AND: [stage, assignedWhere, tag ? { tags: { has: tag } } : {}, term ? searchWhere(term) : {}] };
+    // The calling queues work oldest first; everything else newest first.
+    const oldestFirst = filter === 'to_call' || filter === 'no_answer';
+    const orderBy: Prisma.OrderOrderByWithRelationInput[] =
+      filter === 'call_back' ? [{ callbackAt: 'asc' }] : [{ createdAt: oldestFirst ? 'asc' : 'desc' }];
     return this.db.tenant(auth.tenantId, (tx) =>
-      tx.order.findMany({ where, orderBy: { createdAt: 'desc' }, take: 200, include: { items: { select: { quantity: true } } } }),
+      tx.order.findMany({ where, orderBy, take: 200, include: { items: { select: { quantity: true } } } }),
     );
+  }
+
+  /** Reasons offered when cancelling, so they can be counted. */
+  @Get('cancel-reasons')
+  cancelReasons() {
+    return CANCEL_REASONS;
+  }
+
+  /** Assigns orders to a team member (or nobody) for confirmation calls. */
+  @Post('bulk-assign')
+  @HttpCode(200)
+  async bulkAssign(@Auth() auth: MerchantAuth, @Body() body: unknown) {
+    const input = parse(z.object({ orderIds: z.array(z.string().uuid()).min(1).max(250), userId: z.string().uuid().nullable() }), body);
+    await this.assertMember(auth, input.userId);
+    return this.db.tenant(auth.tenantId, async (tx) => {
+      const { count } = await tx.order.updateMany({ where: { id: { in: input.orderIds } }, data: { assignedToId: input.userId } });
+      return { updated: count };
+    });
   }
 
   /** Every tag used on orders, for filters and suggestions. */
@@ -85,6 +128,7 @@ export class OrdersController {
         where: { id },
         include: {
           items: true,
+          calls: { orderBy: { createdAt: 'asc' } },
           events: { orderBy: { createdAt: 'asc' } },
           notifications: { orderBy: { createdAt: 'asc' } },
         },
@@ -104,6 +148,24 @@ export class OrdersController {
       }
       return { ...order, customerHistory: history, whatsapp: await this.whatsapp.orderLinks(tx, order) };
     });
+  }
+
+  @Put(':id/assign')
+  async assign(@Auth() auth: MerchantAuth, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { userId } = parse(z.object({ userId: z.string().uuid().nullable() }), body);
+    await this.assertMember(auth, userId);
+    return this.db.tenant(auth.tenantId, async (tx) => {
+      await this.orders.findOrThrow(tx, { id });
+      return tx.order.update({ where: { id }, data: { assignedToId: userId }, select: { id: true, assignedToId: true } });
+    });
+  }
+
+  /** Records a confirmation call: confirmed, no answer, call back later, cancelled with a reason… */
+  @Post(':id/calls')
+  async call(@Auth() auth: MerchantAuth, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(callSchema, body);
+    const user = await this.db.app.user.findUniqueOrThrow({ where: { id: auth.userId }, select: { id: true, name: true } });
+    return this.db.tenant(auth.tenantId, async (tx) => this.orders.logCall(tx, await this.orders.findOrThrow(tx, { id }), user, input));
   }
 
   @Put(':id/tags')
@@ -134,9 +196,10 @@ export class OrdersController {
 
   @Post(':id/cancel')
   @HttpCode(200)
-  cancel(@Auth() auth: MerchantAuth, @Param('id', ParseUUIDPipe) id: string) {
+  cancel(@Auth() auth: MerchantAuth, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { reason } = parse(z.object({ reason: z.string().trim().max(200).optional() }), body ?? {});
     return this.db.tenant(auth.tenantId, async (tx) =>
-      this.orders.cancel(tx, await this.orders.findOrThrow(tx, { id }), 'merchant', 'by merchant'),
+      this.orders.cancel(tx, await this.orders.findOrThrow(tx, { id }), 'merchant', 'by merchant', reason),
     );
   }
 
@@ -189,3 +252,4 @@ function searchWhere(term: string): Prisma.OrderWhereInput {
   }
   return { OR: or };
 }
+

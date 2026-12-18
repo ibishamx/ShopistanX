@@ -1,7 +1,7 @@
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { SettlementMatch } from '@prisma/client';
 import { z } from 'zod';
-import { Auth, MerchantAuth, MerchantGuard } from '../auth/auth.guard';
+import { Auth, MerchantAuth, MerchantGuard, OwnerOnly } from '../auth/auth.guard';
 import { parse } from '../common/util';
 import { Db } from '../db/db.service';
 
@@ -27,6 +27,7 @@ export class ReconciliationController {
 
   /** Imports one courier payment report and matches every line to an order by tracking number. */
   @Post('settlements')
+  @OwnerOnly()
   import(@Auth() auth: MerchantAuth, @Body() body: unknown) {
     const input = parse(importSchema, body);
     const tenantId = auth.tenantId;

@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, MerchantAuth, MerchantGuard } from '../auth/auth.guard';
+import { Auth, MerchantAuth, MerchantGuard, OwnerOnly } from '../auth/auth.guard';
 import { normalizePkMobile } from '../common/phone';
 import { parse } from '../common/util';
 import { Db } from '../db/db.service';
@@ -43,6 +43,7 @@ export class SettingsController {
   }
 
   @Put()
+  @OwnerOnly()
   async update(@Auth() auth: MerchantAuth, @Body() body: unknown) {
     const input = parse(settingsSchema, body);
     const tenantId = auth.tenantId;

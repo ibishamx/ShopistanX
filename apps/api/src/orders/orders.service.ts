@@ -31,6 +31,47 @@ export const codOrderSchema = z.object({
 });
 export type CodOrderInput = z.infer<typeof codOrderSchema>;
 
+export const CALL_OUTCOMES = ['confirmed', 'no_answer', 'number_off', 'invalid_number', 'call_back', 'wants_picture', 'cancelled'] as const;
+export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+
+export const OUTCOME_LABELS: Record<CallOutcome, string> = {
+  confirmed: 'Confirmed on call',
+  no_answer: 'No answer',
+  number_off: 'Number switched off',
+  invalid_number: 'Wrong or invalid number',
+  call_back: 'Asked to call back',
+  wants_picture: 'Wants pictures on WhatsApp first',
+  cancelled: 'Cancelled on call',
+};
+
+/** Why orders get cancelled, so cancellations can be counted instead of typed as tags. */
+export const CANCEL_REASONS = [
+  'Customer did not place this order',
+  'Changed mind',
+  'Price too high / no budget',
+  'Did not like colour or design',
+  'Out of city / not available',
+  'Will order later',
+  'Duplicate order',
+  'Fake or wrong number',
+  'Bought from somewhere else',
+  'Delivery charge too high',
+  'Other',
+] as const;
+
+export const callSchema = z
+  .object({
+    outcome: z.enum(CALL_OUTCOMES),
+    note: z.string().trim().max(500).optional(),
+    callbackAt: z.string().datetime().optional(),
+    cancelReason: z.string().trim().max(200).optional(),
+  })
+  .superRefine((c, ctx) => {
+    if (c.outcome === 'call_back' && !c.callbackAt) ctx.addIssue({ code: 'custom', path: ['callbackAt'], message: 'Choose when to call back' });
+    if (c.outcome === 'cancelled' && !c.cancelReason) ctx.addIssue({ code: 'custom', path: ['cancelReason'], message: 'Choose why the order was cancelled' });
+  });
+export type CallInput = z.infer<typeof callSchema>;
+
 export const CHANNEL_LABELS: Record<string, string> = {
   whatsapp: 'WhatsApp',
   instagram: 'Instagram',
@@ -264,14 +305,48 @@ export class OrdersService {
     return tx.order.update({ where: { id: order.id }, data: { status: 'CONFIRMED', confirmedVia: via, onHold: false } });
   }
 
-  async cancel(tx: Tx, order: Order, actor: Actor, reason: string): Promise<Order> {
+  async cancel(tx: Tx, order: Order, actor: Actor, reason: string, cancelReason?: string): Promise<Order> {
     if (order.status === 'CANCELLED') return order;
     if (order.fulfillmentStatus !== 'UNFULFILLED') {
       throw new ConflictException('This order has already been shipped and cannot be cancelled');
     }
     await this.restock(tx, order);
-    await this.event(tx, order, 'cancelled', actor, `Order cancelled (${reason})`);
-    return tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+    await this.event(tx, order, 'cancelled', actor, `Order cancelled (${cancelReason ? `${reason}: ${cancelReason}` : reason})`);
+    return tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', ...(cancelReason ? { cancelReason } : {}) } });
+  }
+
+  /**
+   * Records one confirmation call. "Confirmed" confirms the order (releasing a
+   * hold: the merchant's team decided); "Cancelled" cancels it with a reason;
+   * other outcomes keep it pending and count the attempt.
+   */
+  async logCall(tx: Tx, order: Order, user: { id: string; name: string }, input: CallInput): Promise<Order> {
+    if (order.status !== 'PENDING' && input.outcome !== 'confirmed') {
+      throw new ConflictException(order.status === 'CANCELLED' ? 'This order is already cancelled' : 'This order is already confirmed');
+    }
+    await tx.orderCall.create({
+      data: { tenantId: order.tenantId, orderId: order.id, userId: user.id, userName: user.name, outcome: input.outcome, note: input.note || null },
+    });
+    const label = OUTCOME_LABELS[input.outcome];
+    const when = input.callbackAt ? new Date(input.callbackAt) : null;
+    const detail = [input.note, when ? `call back ${when.toLocaleString('en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })}` : null]
+      .filter(Boolean)
+      .join(' · ');
+    await this.event(tx, order, 'call', 'merchant', `${user.name}: ${label}${detail ? ` (${detail})` : ''}`);
+    let updated = await tx.order.update({
+      where: { id: order.id },
+      data: {
+        callAttempts: { increment: 1 },
+        lastCallOutcome: input.outcome,
+        lastCallAt: new Date(),
+        callbackAt: input.outcome === 'call_back' ? when : null,
+        // Whoever calls first takes the order, unless someone already has it.
+        ...(order.assignedToId ? {} : { assignedToId: user.id }),
+      },
+    });
+    if (input.outcome === 'confirmed') updated = await this.confirm(tx, updated, 'merchant', 'phone_call');
+    if (input.outcome === 'cancelled') updated = await this.cancel(tx, updated, 'merchant', `by ${user.name}`, input.cancelReason);
+    return updated;
   }
 
   async ship(tx: Tx, order: Order, courierName: string, trackingNumber: string): Promise<Order> {
